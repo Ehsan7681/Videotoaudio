@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>مبدل ویدیو به صدا</title>
+    
+    <!-- تنظیمات حیاتی برای رفتار شبیه اپلیکیشن -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1a1a2e">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <!-- مانیفست داخلی برای PWA (Data URI) -->
+    <link rel="manifest" href="data:application/manifest+json;base64,ewogICJuYW1lIjogItmF2KjYr9mEINmI24zYr9uM2Ygg2KjZhyDYtdiv2KwiLAogICJzaG9ydF9uYW1lIjogItmF2KjYr9mEIiwKICAic3RhcnRfdXJsIjogIi4iLAogICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLAogICJiYWNrZ3JvdW5kX2NvbG9yIjogIiMxYTFhMmUiLAogICJ0aGVtZV9jb2xvciIjogIiMxYTFhMmUiLAogICJpY29ucyI6IFtdCn0=">
+
+    <style>
+        /* CSS Reset & Variables */
+        :root {
+            --bg-color: #1a1a2e;
+            --card-color: #16213e;
+            --accent-color: #0f3460;
+            --highlight: #e94560;
+            --text-main: #ffffff;
+            --text-sub: #a0a0a0;
+        }
+
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent; /* حذف هایلایت آبی در موبایل */
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden; /* جلوگیری از اسکرول صفحه اصلی */
+            user-select: none; /* جلوگیری از انتخاب متن */
+            -webkit-user-select: none;
+        }
+
+        /* Container اصلی */
+        .app-container {
+            width: 100%;
+            max-width: 400px;
+            height: 100%;
+            background: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        header {
+            padding: 20px;
+            text-align: center;
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        h1 { margin: 0; font-size: 1.2rem; font-weight: 700; }
+        .subtitle { font-size: 0.8rem; color: var(--text-sub); margin-top: 5px; }
+
+        /* محتوای اصلی */
+        main {
+            flex: 1;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow-y: auto;
+        }
+
+        /* ناحیه آپلود */
+        .upload-box {
+            width: 100%;
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 20px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(255,255,255,0.02);
+        }
+
+        .upload-box:active { transform: scale(0.98); background: rgba(255,255,255,0.05); }
+        
+        .icon-circle {
+            width: 80px;
+            height: 80px;
+            background: var(--accent-color);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 15px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+
+        .icon-circle svg { width: 40px; height: 40px; fill: white; }
+
+        /* کارت وضعیت فایل */
+        .file-card {
+            width: 100%;
+            background: var(--card-color);
+            padding: 15px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            animation: slideUp 0.4s ease;
+        }
+
+        .file-info { flex: 1; overflow: hidden; }
+        .file-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.9rem; }
+        .file-size { font-size: 0.75rem; color: var(--text-sub); }
+
+        /* دکمه‌ها */
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border: none;
+            border-radius: 12px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: white;
+        }
+
+        .btn:active { transform: scale(0.96); }
+        .btn-primary { background: var(--highlight); box-shadow: 0 4px 15px rgba(233, 69, 96, 0.4); }
+        .btn-success { background: #2ecc71; box-shadow: 0 4px 15px rgba(46, 204, 113, 0.4); }
+        .btn-reset { background: transparent; color: var(--text-sub); margin-top: 10px; }
+
+        /* لودر چرخشی */
+        .spinner {
+            width: 24px;
+            height: 24px;
+            border: 3px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        /* پخش کننده صدا */
+        audio {
+            width: 100%;
+            margin: 20px 0;
+            border-radius: 10px;
+        }
+
+        /* انیمیشن‌ها */
+        @keyframes spin { to { transform: rotate(360deg); } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1>استخراج‌گر صدا</h1>
+        <div class="subtitle">تبدیل‌گر آفلاین و امن</div>
+    </header>
+
+    <main id="main-content">
+        <!-- وضعیت ۱: آپلود -->
+        <div id="upload-view" class="upload-box" onclick="document.getElementById('file-input').click()">
+            <div class="icon-circle">
+                <svg viewBox="0 0 24 24"><path d="M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+            </div>
+            <h3>انتخاب ویدیو</h3>
+            <p style="color: var(--text-sub); font-size: 0.9rem;">برای انتخاب کلیک کنید</p>
+            <input type="file" id="file-input" accept="video/*" style="display: none" onchange="handleFileSelect(this)">
+        </div>
+
+        <!-- وضعیت ۲: پیش‌نمایش و تبدیل -->
+        <div id="process-view" class="hidden" style="width: 100%">
+            <div class="file-card">
+                <div style="background: rgba(255,255,255,0.1); padding: 10px; border-radius: 8px;">
+                    <svg viewBox="0 0 24 24" width="24" height="24" fill="white"><path d="M12 3v9.28c-.47-.17-.97-.28-1.5-.28C8.01 12 6 14.01 6 16.5S8.01 21 10.5 21c2.31 0 4.2-1.75 4.45-4H15V6h4V3h-7z"/></svg>
+                </div>
+                <div class="file-info">
+                    <div id="file-name-display" class="file-name">Video.mp4</div>
+                    <div id="file-size-display" class="file-size">12 MB</div>
+                </div>
+                <div onclick="resetApp()" style="padding: 5px; cursor: pointer;">✕</div>
+            </div>
+
+            <button id="convert-btn" class="btn btn-primary" onclick="startConversion()">
+                <span>شروع استخراج صدا</span>
+            </button>
+        </div>
+
+        <!-- وضعیت ۳: در حال پردازش -->
+        <div id="loading-view" class="hidden" style="text-align: center;">
+            <div class="spinner" style="width: 50px; height: 50px; margin: 0 auto 20px;"></div>
+            <p>در حال تبدیل ویدیو...</p>
+            <p style="font-size: 0.8rem; color: var(--text-sub);">لطفا صفحه را نبندید</p>
+        </div>
+
+        <!-- وضعیت ۴: دانلود -->
+        <div id="success-view" class="hidden" style="width: 100%; text-align: center;">
+            <div style="background: rgba(46, 204, 113, 0.2); width: 70px; height: 70px; border-radius: 50%; display: flex; alignItems: center; justify-content: center; margin: 0 auto 20px;">
+                <svg viewBox="0 0 24 24" width="40" height="40" fill="#2ecc71"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+            </div>
+            <h3>تمام شد!</h3>
+            
+            <audio id="audio-player" controls></audio>
+            
+            <a id="download-link" class="btn btn-success" download="extracted-audio.wav">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="white"><path d="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z"/></svg>
+                دانلود فایل صوتی
+            </a>
+            
+            <button class="btn btn-reset" onclick="resetApp()">تبدیل فایل جدید</button>
+        </div>
+    </main>
+</div>
+
+<script>
+    // --- متغیرهای سراسری ---
+    let selectedFile = null;
+    let audioContext = null;
+
+    // --- مدیریت UI ---
+    function showView(viewId) {
+        ['upload-view', 'process-view', 'loading-view', 'success-view'].forEach(id => {
+            document.getElementById(id).classList.add('hidden');
+        });
+        document.getElementById(viewId).classList.remove('hidden');
+    }
+
+    function handleFileSelect(input) {
+        if (input.files && input.files[0]) {
+            selectedFile = input.files[0];
+            
+            // بررسی ویدیویی بودن فایل
+            if(!selectedFile.type.startsWith('video/')) {
+                alert('لطفاً فقط فایل ویدیویی انتخاب کنید');
+                return;
+            }
+
+            document.getElementById('file-name-display').textContent = selectedFile.name;
+            document.getElementById('file-size-display').textContent = (selectedFile.size / (1024*1024)).toFixed(1) + ' MB';
+            
+            showView('process-view');
+        }
+    }
+
+    function resetApp() {
+        selectedFile = null;
+        document.getElementById('file-input').value = '';
+        document.getElementById('audio-player').src = '';
+        showView('upload-view');
+    }
+
+    // --- منطق تبدیل (هسته اصلی) ---
+    async function startConversion() {
+        if (!selectedFile) return;
+
+        showView('loading-view');
+
+        try {
+            // 1. خواندن فایل به عنوان ArrayBuffer
+            const arrayBuffer = await selectedFile.arrayBuffer();
+            
+            // 2. ایجاد AudioContext (سازگار با مرورگرهای قدیمی)
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            
+            // 3. دیکود کردن دیتای صوتی از فایل ویدیو
+            const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
+            
+            // 4. تبدیل به فرمت WAV
+            const wavBlob = bufferToWave(audioBuffer, audioBuffer.length);
+            const audioUrl = URL.createObjectURL(wavBlob);
+            
+            // 5. نمایش نتیجه
+            const player = document.getElementById('audio-player');
+            const downloadBtn = document.getElementById('download-link');
+            
+            player.src = audioUrl;
+            downloadBtn.href = audioUrl;
+            downloadBtn.download = selectedFile.name.replace(/\.[^/.]+$/, "") + ".wav";
+            
+            showView('success-view');
+
+        } catch (error) {
+            console.error(error);
+            alert('خطا در پردازش فایل. ممکن است فایل خراب باشد یا فرمت آن پشتیبانی نشود.');
+            showView('process-view');
+        }
+    }
+
+    // --- توابع کمکی ساخت فایل WAV (بدون کتابخانه خارجی) ---
+    function bufferToWave(abuffer, len) {
+        let numOfChan = abuffer.numberOfChannels;
+        let length = len * numOfChan * 2 + 44;
+        let buffer = new ArrayBuffer(length);
+        let view = new DataView(buffer);
+        let channels = [], i, sample;
+        let offset = 0;
+        let pos = 0;
+
+        // نوشتن هدر WAV
+        setUint32(0x46464952); // "RIFF"
+        setUint32(length - 8); // file length - 8
+        setUint32(0x45564157); // "WAVE"
+
+        setUint32(0x20746d66); // "fmt " chunk
+        setUint32(16); // length = 16
+        setUint16(1); // PCM (uncompressed)
+        setUint16(numOfChan);
+        setUint32(abuffer.sampleRate);
+        setUint32(abuffer.sampleRate * 2 * numOfChan); // avg. bytes/sec
+        setUint16(numOfChan * 2); // block-align
+        setUint16(16); // 16-bit (hardcoded in this kernel)
+
+        setUint32(0x61746164); // "data" - chunk
+        setUint32(length - pos - 4); // chunk length
+
+        // نوشتن دیتای صوتی Interleaved
+        for(i = 0; i < abuffer.numberOfChannels; i++)
+            channels.push(abuffer.getChannelData(i));
+
+        while(pos < len) {
+            for(i = 0; i < numOfChan; i++) {
+                sample = Math.max(-1, Math.min(1, channels[i][pos])); // clamp
+                sample = (0.5 + sample < 0 ? sample * 32768 : sample * 32767)|0; // scale to 16-bit signed int
+                view.setInt16(44 + offset, sample, true); 
+                offset += 2;
+            }
+            pos++;
+        }
+
+        return new Blob([buffer], {type: "audio/wav"});
+
+        function setUint16(data) { view.setUint16(pos, data, true); pos += 2; }
+        function setUint32(data) { view.setUint32(pos, data, true); pos += 4; }
+    }
+</script>
+
+</body>
+</html>
+
